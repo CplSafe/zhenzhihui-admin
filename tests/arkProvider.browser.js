@@ -35,6 +35,8 @@ async (page) => {
   const save = () => page.getByRole("button", { name: /^保\s*存$/ }).click();
   await edit();
   const dialog = page.getByRole("dialog");
+  await dialog.getByText("图片和视频送审使用 AK / SK", { exact: true }).waitFor();
+  check(await dialog.getByText("真人素材库使用 AK/SK 签名").count() === 0, "Wrong account-specific material guidance");
   for (const label of ["Access Key ID（AK）", "Secret Access Key（SK）", "Ark API Key"]) {
     const field = dialog.getByLabel(label, { exact: true });
     const rect = await field.boundingBox();

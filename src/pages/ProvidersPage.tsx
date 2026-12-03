@@ -154,7 +154,7 @@ export function ProvidersPage() {
 
   const columns: TableColumnsType<ProviderConfigView> = [
     {
-      title: "真人素材 AK/SK",
+      title: "素材库 AK / SK",
       key: "assetCredentials",
       width: 230,
       render: (_, r) => isArkProvider(r.provider) ? (
@@ -335,7 +335,10 @@ export function ProvidersPage() {
           </Form.Item>
           {editingArk && (
             <>
-              <Alert type="info" showIcon style={{ marginBottom: 16 }} message="真人素材库使用 AK/SK 签名" description="与视频生成使用的 Ark API Key 独立。AK 账号需具备方舟 Assets 权限，ProjectName 必须与推理项目一致。" />
+              <Alert type="info" showIcon style={{ marginBottom: 16 }}
+                message={editing?.provider === d25Provider.value ? "图片和视频送审使用 AK / SK" : "真人素材库使用 AK/SK 签名"}
+                description="AK 需具备方舟 Assets 权限，ProjectName 填写该账号的推理项目。视频生成使用 Ark API Key。"
+              />
               <Form.Item name="project_name" label="ProjectName" rules={[{ required: true, message: "必填" }]}>
                 <Input placeholder="default" />
               </Form.Item>
