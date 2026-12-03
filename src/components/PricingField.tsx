@@ -18,6 +18,7 @@ import dayjs from "dayjs";
 import { JsonField } from "@/components/JsonField";
 import { GoogleImagePricingField } from "@/components/GoogleImagePricingField";
 import { googleImageSpec } from "@/utils/googleImagePricing";
+import { isArkProvider } from "@/utils/arkProviders";
 import { fmtCredits } from "@/utils/format";
 import type { Pricing, PromoPricing, TierTokenRate } from "@/types/domain";
 
@@ -137,7 +138,7 @@ function PricingEditor({
   const withVideoTable =
     pricing.credits_per_billable_second_with_video_by_resolution ?? {};
   // 含输入视频单价目前只有火山 Seedance 消费,别的模型不展示这列,免得运营白配。
-  const showWithVideo = provider === "volcengine";
+  const showWithVideo = isArkProvider(provider);
 
   // 高级 JSON 只承载"非常用"字段,避免与上面结构化框双向打架。
   const advanced: Record<string, unknown> = {};

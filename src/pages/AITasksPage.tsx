@@ -9,6 +9,7 @@ import { getAITask, listAITasks } from '@/api/queries'
 import type { ApiError } from '@/types/api'
 import type { AITask } from '@/types/domain'
 import { fmtTime } from '@/utils/format'
+import { d25Provider } from '@/utils/arkProviders'
 
 interface Filters {
   workspace_id?: number
@@ -158,6 +159,7 @@ export function AITasksPage() {
               options={[
                 { value: 'openai', label: 'openai' },
                 { value: 'volcengine', label: 'volcengine' },
+                d25Provider,
                 { value: 'bailian', label: 'bailian' },
               ]}
               onChange={(v) => setFilters((f) => ({ ...f, provider: v }))}

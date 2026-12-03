@@ -26,6 +26,7 @@ import {
 import { Permission } from "@/types/admin";
 import { ApiError } from "@/types/api";
 import type { ProviderConfigView } from "@/types/domain";
+import { d25Provider, isArkProvider } from "@/utils/arkProviders";
 
 interface FormValues {
   // provider 名仅在「新增兼容 Provider」时可填;编辑既有 provider 时锁定。
@@ -52,6 +53,8 @@ export function ProvidersPage() {
   const [creating, setCreating] = useState(false);
   const [form] = Form.useForm<FormValues>();
   const clearKey = Form.useWatch("clear_api_key", form);
+  const editingArk = isArkProvider(editing?.provider);
+  const editingName = editing?.provider === d25Provider.value ? d25Provider.label : editing?.provider;
   const open = editing !== null || creating;
 
   const { data, isFetching, error } = useQuery<ProviderConfigView[], ApiError>({
@@ -146,7 +149,7 @@ export function ProvidersPage() {
       title: "真人素材 AK/SK",
       key: "assetCredentials",
       width: 230,
-      render: (_, r) => r.provider === "volcengine" ? (
+      render: (_, r) => isArkProvider(r.provider) ? (
         <Space size={6}>
           <Tag color={r.access_key_configured ? "green" : "red"}>AK {r.access_key_configured ? "已配置" : "未配置"}</Tag>
           <Tag color={r.secret_key_configured ? "green" : "red"}>SK {r.secret_key_configured ? "已配置" : "未配置"}</Tag>
@@ -158,7 +161,7 @@ export function ProvidersPage() {
       title: "Provider",
       dataIndex: "provider",
       width: 140,
-      render: (v) => <Tag>{v}</Tag>,
+      render: (v) => <Tag>{v === d25Provider.value ? d25Provider.label : v}</Tag>,
     },
     {
       title: "Base URL",
@@ -244,7 +247,7 @@ export function ProvidersPage() {
         title={
           creating
             ? "新增兼容 Provider"
-            : `编辑 ${editing?.provider ?? ""} 凭证`
+            : `编辑 ${editingName ?? ""} 凭证`
         }
         open={open}
         onCancel={closeModal}
@@ -283,6 +286,9 @@ export function ProvidersPage() {
                   pattern: CUSTOM_PROVIDER_RE,
                   message: "2-32 位,仅小写字母、数字、连字符",
                 },
+                { validator: (_, value) => value?.trim() === d25Provider.value
+                  ? Promise.reject(new Error("请在列表中编辑火山方舟 · D2.5 的独立凭证"))
+                  : Promise.resolve() },
               ]}
             >
               <Input placeholder="qwen" />
@@ -302,7 +308,7 @@ export function ProvidersPage() {
           </Form.Item>
           <Form.Item
             name="api_key"
-            label="API Key"
+            label={editingArk ? "Ark API Key" : "API Key"}
             extra="留空 = 不修改;填写新值则覆盖。出于安全,此处不回显当前 Key。"
           >
             <Input.Password
@@ -316,7 +322,7 @@ export function ProvidersPage() {
               清空该 Provider 的 Key(下线该 provider,不再回退环境变量)
             </Checkbox>
           </Form.Item>
-          {editing?.provider === "volcengine" && (
+          {editingArk && (
             <>
               <Alert type="info" showIcon style={{ marginBottom: 16 }} message="真人素材库使用 AK/SK 签名" description="与视频生成使用的 Ark API Key 独立。AK 账号需具备方舟 Assets 权限，ProjectName 必须与推理项目一致。" />
               <Form.Item name="access_key" label="AccessKey" extra="留空保留已保存值；后台不会回显明文。">

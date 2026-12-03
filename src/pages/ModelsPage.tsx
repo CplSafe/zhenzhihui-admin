@@ -27,6 +27,7 @@ import { JsonField } from "@/components/JsonField";
 import { ExchangeRatePanel } from "@/components/ExchangeRatePanel";
 import { useExchangeRate } from "@/hooks/useExchangeRate";
 import { PricingField } from "@/components/PricingField";
+import { d25Provider } from "@/utils/arkProviders";
 import { googleImageSpec, validGoogleImagePricing } from "@/utils/googleImagePricing";
 import { SystemPromptsField } from "@/components/SystemPromptsField";
 import { Mono, StatusTag } from "@/components/cells";
@@ -102,6 +103,7 @@ export function ModelsPage() {
   });
   const watchedCapability = Form.useWatch("capability", form);
   const watchedProvider = Form.useWatch("provider", form);
+  const isD25 = watchedProvider === d25Provider.value;
   const watchedVersion = Form.useWatch("version", form);
   const watchedModel = Form.useWatch("model", form);
   const execution = { provider: watchedProvider ?? "", model: watchedModel ?? "", version: watchedVersion ?? "", capability: watchedCapability ?? "", operation_codes: watchedOps ?? [] };
@@ -331,6 +333,7 @@ export function ModelsPage() {
                 options={[
                   { value: "openai", label: "openai" },
                   { value: "volcengine", label: "volcengine" },
+                  d25Provider,
                   { value: "bailian", label: "bailian" },
                 ]}
                 onChange={(v) => setFilters((f) => ({ ...f, provider: v }))}
@@ -434,16 +437,20 @@ export function ModelsPage() {
           <Form.Item
             name="model"
             label="Model"
+            extra={isD25 ? "D2.5 的标准版模型名称为 doubao-seedance-2-5。" : undefined}
             rules={[{ required: !isEdit, message: "必填" }]}
           >
-            <Input placeholder="seedance" />
+            <Input placeholder={isD25 ? "doubao-seedance-2-5" : "seedance"} />
           </Form.Item>
           <Form.Item
             name="version"
-            label="Version"
-            rules={[{ required: !isEdit, message: "必填" }]}
+            label={isD25 ? "Version（方舟接入点 ID）" : "Version"}
+            rules={isD25
+              ? [{ required: true, message: "请填写方舟接入点 ID" },
+                 { pattern: /^ep-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/, message: "请填写以 ep- 开头的完整接入点 ID" }]
+              : [{ required: !isEdit, message: "必填" }]}
           >
-            <Input placeholder="seedance-2.0" />
+            <Input placeholder={isD25 ? "ep-…" : "seedance-2.0"} />
           </Form.Item>
           <Form.Item
             name="sort_order"
@@ -454,7 +461,7 @@ export function ModelsPage() {
             <InputNumber min={0} max={1000000} precision={0} />
           </Form.Item>
           <Form.Item name="display_name" label="展示名">
-            <Input placeholder="Seedance 2.0" />
+            <Input placeholder={isD25 ? "D2.5" : "Seedance 2.0"} />
           </Form.Item>
           <Form.Item
             name="logo_url"
