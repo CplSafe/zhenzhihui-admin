@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -430,6 +431,11 @@ export function ModelsPage() {
           <Form.Item
             name="provider"
             label="Provider"
+            extra={isD25 && (
+              <Can permission={Permission.SETTINGS_WRITE}>
+                <Link to={`/providers?provider=${d25Provider.value}`} target="_blank" rel="noopener noreferrer">配置 D2.5 的 AK、SK 和 Ark API Key</Link>
+              </Can>
+            )}
             rules={[{ required: !isEdit, message: "必填" }]}
           >
             <Input placeholder="volcengine" />

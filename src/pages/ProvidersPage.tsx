@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
+import { usePermission } from "@/hooks/usePermission";
 import {
   Alert,
   App,
@@ -48,21 +50,28 @@ const CUSTOM_PROVIDER_RE = /^[a-z0-9-]{2,32}$/;
 export function ProvidersPage() {
   const { message } = App.useApp();
   const qc = useQueryClient();
-  const [editing, setEditing] = useState<ProviderConfigView | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedProvider = searchParams.get("provider");
+  const canWrite = usePermission().has(Permission.SETTINGS_WRITE);
+  const hydratedEditor = useRef<string | undefined>(undefined);
   // creating=true:新增兼容 provider(provider 名可填);否则编辑既有。
-  const [creating, setCreating] = useState(false);
+  const creating = canWrite && !requestedProvider && searchParams.get("new") === "1";
   const [form] = Form.useForm<FormValues>();
   const clearKey = Form.useWatch("clear_api_key", form);
-  const editingArk = isArkProvider(editing?.provider);
-  const editingName = editing?.provider === d25Provider.value ? d25Provider.label : editing?.provider;
-  const open = editing !== null || creating;
-
   const { data, isFetching, error } = useQuery<ProviderConfigView[], ApiError>({
     queryKey: ["admin", "providers"],
     queryFn: listProviderConfigs,
   });
 
+  const editing = canWrite ? data?.find(row => row.provider === requestedProvider) : undefined;
+  const editingArk = isArkProvider(editing?.provider);
+  const editingName = editing?.provider === d25Provider.value ? d25Provider.label : editing?.provider;
+  const open = canWrite && (Boolean(editing) || creating);
+
   useEffect(() => {
+    const editor = editing ? `edit:${editing.provider}` : creating ? "new" : undefined;
+    if (hydratedEditor.current === editor) return;
+    hydratedEditor.current = editor;
     if (editing) {
       form.resetFields();
       form.setFieldsValue({
@@ -84,8 +93,7 @@ export function ProvidersPage() {
   }, [editing, creating, form]);
 
   const closeModal = () => {
-    setEditing(null);
-    setCreating(false);
+    setSearchParams({}, { replace: true });
   };
 
   const saveMut = useMutation({
@@ -192,11 +200,11 @@ export function ProvidersPage() {
       title: "操作",
       key: "action",
       fixed: "right",
-      width: 90,
+      width: 140,
       render: (_, r) => (
         <Can permission={Permission.SETTINGS_WRITE} fallback={<span>-</span>}>
-          <Button type="link" size="small" onClick={() => setEditing(r)}>
-            编辑
+          <Button type="link" size="small" onClick={() => setSearchParams({ provider: r.provider })}>
+            {r.provider === d25Provider.value ? "配置 AK / SK" : "编辑"}
           </Button>
         </Can>
       ),
@@ -210,7 +218,7 @@ export function ProvidersPage() {
           模型 Provider 配置
         </Typography.Title>
         <Can permission={Permission.SETTINGS_WRITE}>
-          <Button type="primary" onClick={() => setCreating(true)}>
+          <Button type="primary" onClick={() => setSearchParams({ new: "1" })}>
             新增兼容 Provider
           </Button>
         </Can>
@@ -223,6 +231,9 @@ export function ProvidersPage() {
         description="API Key 加密存储,后台只显示掩码,绝不回显明文。修改 Key 需重新输入整串;留空则保留原 Key 不变。配错 base_url / key 会导致对应 provider 的生成任务失败。"
       />
 
+      {requestedProvider === d25Provider.value && !canWrite && (
+        <Alert type="info" showIcon message="编辑 D2.5 凭证需要 Provider 配置的写入权限。" />
+      )}
       {error && (
         <Alert
           type="error"
@@ -250,6 +261,8 @@ export function ProvidersPage() {
             : `编辑 ${editingName ?? ""} 凭证`
         }
         open={open}
+        style={{ top: 20 }}
+        styles={{ body: { maxHeight: "calc(100dvh - 160px)", overflowY: "auto", paddingInlineEnd: 8 } }}
         onCancel={closeModal}
         destroyOnHidden
         footer={[
@@ -294,18 +307,16 @@ export function ProvidersPage() {
               <Input placeholder="qwen" />
             </Form.Item>
           )}
-          <Form.Item
-            name="base_url"
-            label="Base URL"
-            rules={[{ required: true, message: "必填" }]}
-            extra={
-              creating
-                ? "OpenAI 兼容端点,如阿里百炼:https://dashscope.aliyuncs.com/compatible-mode/v1"
-                : undefined
-            }
-          >
-            <Input placeholder="https://api.openai.com" />
-          </Form.Item>
+          {editingArk && (
+            <>
+              <Form.Item name="access_key" label="Access Key ID（AK）">
+                <Input.Password autoComplete="new-password" placeholder="留空则保留已保存的 AK" />
+              </Form.Item>
+              <Form.Item name="secret_key" label="Secret Access Key（SK）">
+                <Input.Password autoComplete="new-password" placeholder="留空则保留已保存的 SK" />
+              </Form.Item>
+            </>
+          )}
           <Form.Item
             name="api_key"
             label={editingArk ? "Ark API Key" : "API Key"}
@@ -325,12 +336,6 @@ export function ProvidersPage() {
           {editingArk && (
             <>
               <Alert type="info" showIcon style={{ marginBottom: 16 }} message="真人素材库使用 AK/SK 签名" description="与视频生成使用的 Ark API Key 独立。AK 账号需具备方舟 Assets 权限，ProjectName 必须与推理项目一致。" />
-              <Form.Item name="access_key" label="AccessKey" extra="留空保留已保存值；后台不会回显明文。">
-                <Input.Password autoComplete="new-password" placeholder="留空则保留原 AccessKey" />
-              </Form.Item>
-              <Form.Item name="secret_key" label="SecretKey" extra="留空保留已保存值；后台不会回显明文。">
-                <Input.Password autoComplete="new-password" placeholder="留空则保留原 SecretKey" />
-              </Form.Item>
               <Form.Item name="project_name" label="ProjectName" rules={[{ required: true, message: "必填" }]}>
                 <Input placeholder="default" />
               </Form.Item>
@@ -339,6 +344,18 @@ export function ProvidersPage() {
               </Form.Item>
             </>
           )}
+          <Form.Item
+            name="base_url"
+            label="Base URL"
+            rules={[{ required: true, message: "必填" }]}
+            extra={
+              creating
+                ? "OpenAI 兼容端点,如阿里百炼:https://dashscope.aliyuncs.com/compatible-mode/v1"
+                : undefined
+            }
+          >
+            <Input placeholder="https://api.openai.com" />
+          </Form.Item>
           <Form.Item
             name="timeout_seconds"
             label="超时(秒)"

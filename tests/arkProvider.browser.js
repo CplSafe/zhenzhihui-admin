@@ -28,28 +28,36 @@ async (page) => {
     return route.fulfill({ json: { code: 0, data } });
   });
   const check = (condition, message) => { if (!condition) throw Error(message); };
+  await page.setViewportSize({ width: 1024, height: 600 });
   await page.goto(origin + "/providers");
   const row = page.getByRole("row").filter({ hasText: "火山方舟 · D2.5" });
-  const edit = () => row.getByRole("button", { name: /编\s*辑/ }).click();
+  const edit = () => row.getByRole("button", { name: "配置 AK / SK" }).click();
   const save = () => page.getByRole("button", { name: /^保\s*存$/ }).click();
   await edit();
   const dialog = page.getByRole("dialog");
+  for (const label of ["Access Key ID（AK）", "Secret Access Key（SK）", "Ark API Key"]) {
+    const field = dialog.getByLabel(label, { exact: true });
+    const rect = await field.boundingBox();
+    check(rect && rect.y >= 0 && rect.y + rect.height < 600, label + " must be visible without scrolling");
+    check(await field.getAttribute("type") === "password", label + " must be masked");
+  }
   check(await dialog.getByLabel("Ark API Key", { exact: true }).inputValue() === "", "API Key must be blank on edit");
-  await dialog.getByLabel("AccessKey", { exact: true }).fill("fixture-ak");
-  await dialog.getByLabel("SecretKey", { exact: true }).fill("fixture-sk");
+  await dialog.getByLabel("Access Key ID（AK）", { exact: true }).fill("fixture-ak");
+  await dialog.getByLabel("Secret Access Key（SK）", { exact: true }).fill("fixture-sk");
   await dialog.getByLabel("Ark API Key", { exact: true }).fill("fixture-ark");
   await save();
   await dialog.waitFor({ state: "hidden" });
   check(writes.length === 1 && writes[0].path.endsWith("/providers/volcengine-d25"), "Wrong credential account");
   check(writes[0].body.access_key === "fixture-ak" && writes[0].body.secret_key === "fixture-sk" &&
     writes[0].body.api_key === "fixture-ark", "Incomplete credential payload");
-  await edit();
+  await page.goto(origin + "/providers?provider=volcengine-d25");
+  await dialog.getByLabel("Access Key ID（AK）", { exact: true }).waitFor();
   await save();
   await dialog.waitFor({ state: "hidden" });
   check(writes.length === 2 && !["api_key", "access_key", "secret_key"].some(k => k in writes[1].body),
     "Blank fields must preserve stored credentials");
   await page.getByRole("row").filter({ hasText: "volcengine-speech" }).getByRole("button", { name: /编\s*辑/ }).click();
-  check(await dialog.getByLabel("AccessKey", { exact: true }).count() === 0, "AK leaked to speech configuration");
+  check(await dialog.getByLabel("Access Key ID（AK）", { exact: true }).count() === 0, "AK leaked to speech configuration");
   await page.goto(origin + "/models");
   await page.getByRole("row").filter({ hasText: "D2.5" }).getByRole("button", { name: /编\s*辑/ }).click();
   const endpoint = page.getByLabel("Version（方舟接入点 ID）", { exact: true });
@@ -57,9 +65,13 @@ async (page) => {
   await page.getByText("含输入视频(每秒积分)", { exact: true }).waitFor();
   await endpoint.fill("doubao-seedance-2-5");
   await page.getByText("请填写以 ep- 开头的完整接入点 ID").waitFor();
+  const credentialLink = page.getByRole("link", { name: "配置 D2.5 的 AK、SK 和 Ark API Key" });
+  check(await credentialLink.getAttribute("href") === "/providers?provider=volcengine-d25", "Model editing must link to its account");
+  check(await credentialLink.getAttribute("target") === "_blank", "Keep unsaved model edits when opening credentials");
   readOnly = true;
-  await page.goto(origin + "/providers");
+  await page.goto(origin + "/providers?provider=volcengine-d25");
   await row.waitFor();
-  check(await row.getByRole("button", { name: /编\s*辑/ }).count() === 0, "Read-only user can edit");
+  await page.getByText("编辑 D2.5 凭证需要 Provider 配置的写入权限。").waitFor();
+  check(await row.getByRole("button").count() === 0 && await dialog.count() === 0, "Read-only access to credentials");
   return "D2.5 admin regression passed";
 }
