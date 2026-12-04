@@ -1,5 +1,6 @@
+import { InvoiceApplications } from './InvoiceApplications'
 import { useState } from 'react'
-import { Input, Select, Space } from 'antd'
+import { Input, Select, Space, Tabs } from 'antd'
 import type { TableColumnsType } from 'antd'
 import { ListPageShell } from '@/components/ListPageShell'
 import { Credits, Money, Mono, StatusTag } from '@/components/cells'
@@ -68,7 +69,7 @@ interface Filters {
   type?: string
 }
 
-export function PaymentOrdersPage() {
+function OrdersList() {
   const [filters, setFilters] = useState<Filters>({})
 
   const { items, loading, error, pagination } = usePagedList<
@@ -130,4 +131,11 @@ export function PaymentOrdersPage() {
       pagination={pagination}
     />
   )
+}
+
+export function PaymentOrdersPage() {
+  return <Tabs items={[
+    {key:'orders',label:'支付订单',children:<OrdersList />},
+    {key:'invoices',label:'开票申请',children:<InvoiceApplications />},
+  ]}/>
 }
