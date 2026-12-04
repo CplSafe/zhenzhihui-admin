@@ -80,6 +80,12 @@ export function InvoiceApplications() {
           },
           { title: "发票号码", dataIndex: "number" },
           {
+            title: "附件",
+            render: (_, r) => canIssue && r.status === "issued"
+              ? <a href={`${import.meta.env.VITE_API_BASE_URL || "/api/v1"}/admin/invoices/${r.id}/file`} target="_blank" rel="noopener noreferrer">查看 PDF</a>
+              : "—",
+          },
+          {
             title: "状态",
             render: (_, r) =>
               r.status === "issued" ? (
